@@ -42,6 +42,9 @@ body.designer { height: 100vh; overflow: hidden; display: grid; grid-template-ro
 .stage { flex: 1; position: relative; background: var(--stage); min-width: 0; }
 .stage canvas { display: block; }
 .stage .tools { position: absolute; top: 14px; inset-inline-start: 14px; display: flex; gap: 10px; z-index: 2; flex-wrap: wrap; }
+.stage .tools .toggle { background: var(--bg); }
+.stage .tools .toggle[aria-pressed="true"] { background: var(--grs); border-color: var(--gr); color: var(--grt); }
+.stage .tools .toggle:disabled { opacity: .55; cursor: not-allowed; }
 .stage .issues { position: absolute; bottom: 44px; inset-inline: 14px; display: grid; gap: 8px; z-index: 2; max-height: 40%; overflow: auto;
                  justify-items: center; }
 .issue-card { background: var(--bg); border: 1.5px solid var(--bad); border-radius: var(--r-tile); padding: 10px 14px; width: min(520px, 100%);

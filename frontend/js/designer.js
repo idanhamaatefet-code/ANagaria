@@ -10,7 +10,7 @@ const $ = (sel) => document.querySelector(sel);
 const orderMode = auth.user?.role === "admin" && params.get("order") ? Number(params.get("order")) : null;
 
 let S = { view: null, options: null, step: Number(params.get("step")) || 1, visited: new Set([1]), selected: null,
-          mode: "wood", doorsOpen: true, order: null, materials: {} };
+          mode: "wood", doorsOpen: true, clothes: false, order: null, materials: {} };
 const set = (patch) => { S = { ...S, ...patch }; render(); };
 
 let viewer, chat, queue = Promise.resolve();
@@ -60,6 +60,42 @@ async function start() {
     selected: () => S.selected, suggestions,
   });
   render();
+  scheduleClothes();
+}
+
+// ---------- sample clothes (view only, never part of the configuration) ----------
+// Doors open → after 2 seconds the clothes appear, unless the customer hid them (remembered in this browser).
+// Closing the doors hides them. The carpenter's order mode has no clothes at all.
+
+const CLOTHES_DELAY_MS = 2000;
+const CLOTHES_OFF_KEY = "clothes-off";
+let clothesTimer = null;
+
+const clothesOff = () => { try { return localStorage.getItem(CLOTHES_OFF_KEY) === "1"; } catch { return false; } };
+function setClothes(on) {
+  S = { ...S, clothes: on };
+  viewer.setClothes(on);
+  renderClothesBtn();
+}
+function scheduleClothes() {
+  clearTimeout(clothesTimer);
+  if (orderMode || !viewer) return;
+  if (!S.doorsOpen) { if (S.clothes) setClothes(false); return; }
+  if (S.clothes || clothesOff()) return;
+  clothesTimer = setTimeout(() => { if (S.doorsOpen && !clothesOff()) setClothes(true); }, CLOTHES_DELAY_MS);
+}
+function toggleClothes() {
+  clearTimeout(clothesTimer);
+  const on = !S.clothes;
+  try { on ? localStorage.removeItem(CLOTHES_OFF_KEY) : localStorage.setItem(CLOTHES_OFF_KEY, "1"); } catch { /* private mode */ }
+  setClothes(on);
+  announce(on ? "מוצגים בגדים לדוגמה בתוך הארון" : "הבגדים לדוגמה הוסתרו");
+}
+function renderClothesBtn() {
+  const btn = $("#clothes-btn");
+  btn.hidden = !!orderMode;
+  btn.setAttribute("aria-pressed", String(S.clothes));
+  btn.disabled = !S.doorsOpen || S.mode === "lines";
 }
 
 // ---------- rendering ----------
@@ -123,6 +159,7 @@ function render() {
       ${iss.fix && !locked ? `<button class="btn primary sm" data-fix="${i}">${esc(iss.fix.label)}</button>` : ""}</div>`).join("");
   document.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === S.mode)));
   $("#doors-btn").textContent = S.doorsOpen ? "סגירת דלתות" : "פתיחת דלתות";
+  renderClothesBtn();
   viewer.update(view.data, S.options.constraints, { selected: S.selected, mode: S.mode, doorsOpen: S.doorsOpen,
     badCells: view.issues.filter((i) => i.cell != null).map((i) => [i.wall, i.cell]) });
   describe(view);
@@ -233,7 +270,8 @@ document.addEventListener("change", (e) => {
   if (e.target.matches('[data-act="mirror"]')) change("set_appearance", { mirror: e.target.checked });
 });
 
-$("#doors-btn").addEventListener("click", () => { S = { ...S, doorsOpen: !S.doorsOpen }; viewer.setDoors(S.doorsOpen); render(); });
+$("#doors-btn").addEventListener("click", () => { S = { ...S, doorsOpen: !S.doorsOpen }; viewer.setDoors(S.doorsOpen); render(); scheduleClothes(); });
+$("#clothes-btn").addEventListener("click", (e) => { if (!e.currentTarget.disabled && viewer) toggleClothes(); });
 $("#fit-btn").addEventListener("click", () => viewer.fit());
 
 // Keyboard alternative to dragging the 3D view (WCAG 2.5.7). Only when the stage itself has focus.

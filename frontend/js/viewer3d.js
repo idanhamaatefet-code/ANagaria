@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DObject, CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 import { cellWidth, doorCount, hasRail } from "./geometry.js";
+import { foldedStacks, hangClothes, HOOK } from "./clothes3d.js";
 
 const M = (mm) => mm / 1000;
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "#888";
@@ -78,6 +79,9 @@ export class Viewer {
     this.selMat = new THREE.LineBasicMaterial({ color: css("--gr") });
     this.selFill = new THREE.MeshBasicMaterial({ color: css("--gr"), transparent: true, opacity: 0.22, depthWrite: false });
     this.badLine = new THREE.LineBasicMaterial({ color: css("--bad") });
+    // Sample clothes (clothes3d.js) share cached geometries and materials, so rebuilding them is cheap.
+    this.showClothes = false;
+    this.clothes = [];
 
     this._bindPointer();
     new ResizeObserver(() => this._resize()).observe(container);
@@ -100,10 +104,12 @@ export class Viewer {
     this._dispose();
     this.doors = [];
     this.hits = [];
+    this.clothes = [];
     const mat = this.materials[data.material] || Object.values(this.materials)[0];
     data.walls.forEach((wall, wi) => this.root.add(this._wall(data, wall, wi, c, mat, selected, badCells)));
     this._dims(data);
     this._applyMode();
+    this._applyClothes();
     const key = `${data.category}:${data.walls.length}`;
     if (key !== this.structureKey) { this.structureKey = key; this.fit(); }
     this._animateDoors(false);  // place rebuilt doors at the current animation point
@@ -122,7 +128,10 @@ export class Viewer {
     this.controls.update();
   }
 
-  setMode(mode) { this.mode = mode; this._applyMode(); }
+  setMode(mode) { this.mode = mode; this._applyMode(); this._applyClothes(); }
+
+  /** Sample clothes are view-only: never part of the configuration, and hidden in the lines view. */
+  setClothes(on) { this.showClothes = !!on; this._applyClothes(); }
 
   fit() {
     const box = new THREE.Box3().setFromObject(this.root);
@@ -174,9 +183,11 @@ export class Viewer {
         y += dh;
       }
       const shelfTop = hasRail(cell) ? top - M(c.hang_height) : top;
+      const shelves = [];
       for (let s = 1; s <= cell.shelves; s++) {
         const sy = y + ((shelfTop - y) * s) / (cell.shelves + 1);
         this._box(iw, p, D - 0.04, mat.body, cx, sy, D / 2, g);
+        shelves.push(sy);
       }
       if (hasRail(cell)) {
         const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, iw, 16), this.metal);
@@ -185,6 +196,7 @@ export class Viewer {
         rail.userData.solid = true;
         g.add(rail);
       }
+      this._clothesFor(g, { cx, iw, D, p, floor: y, top, shelves, railY: hasRail(cell) ? top - 0.08 : null, seed: wi * 7 + ci * 3 });
       const bad = badCells.some((b) => b[0] === wi && b[1] === ci);
       const isSel = selected && selected.wall === wi && selected.cell === ci;
       const hit = this._box(iw, H - 2 * p, D, bad ? this.badMat : isSel ? this.selFill : this.hitMat, cx, H / 2, D / 2, g, false);
@@ -199,6 +211,34 @@ export class Viewer {
     });
     this._doors(data, wall, wi, c, mat, g, W, H, D, p);
     return g;
+  }
+
+  // ---------- sample clothes ----------
+
+  /** Hangers under the rail and folded stacks on the cell floor and on every shelf, up to the next obstacle. */
+  _clothesFor(g, { cx, iw, D, p, floor, top, shelves, railY, seed }) {
+    const add = (o) => {
+      o.traverse((m) => { m.userData.shared = true; });  // cached geometry: _dispose must not free it
+      g.add(o);
+      this.clothes.push(o);
+    };
+    let hangBottom = null;
+    if (railY !== null) {
+      const below = shelves.length ? shelves[shelves.length - 1] + p / 2 : floor;
+      const { objects, lowest } = hangClothes({ cx, iw, D, railY, drop: railY - below, seed });
+      objects.forEach(add);
+      hangBottom = objects.length ? lowest : railY - HOOK;
+    }
+    const surfaces = [floor, ...shelves.map((s) => s + p / 2)];
+    surfaces.forEach((base, si) => {
+      const limit = si + 1 < surfaces.length ? shelves[si] - p / 2 : hangBottom ?? top;
+      foldedStacks({ cx, iw, D, base, limit, seed: seed * 10 + si }).forEach(add);
+    });
+  }
+
+  _applyClothes() {
+    const on = this.showClothes && this.mode !== "lines";
+    this.clothes.forEach((o) => { o.visible = on; });
   }
 
   _doors(data, wall, wi, c, mat, g, W, H, D, p) {
@@ -293,7 +333,7 @@ export class Viewer {
 
   _dispose() {
     this.root.traverse((o) => {
-      o.geometry?.dispose();
+      if (!o.userData.shared) o.geometry?.dispose();
       if (o.isCSS2DObject) o.element.remove();
     });
     this.root.clear();
