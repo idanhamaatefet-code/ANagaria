@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>עיצוב משותף לצפייה · הנגריה</title>
+  <meta name="robots" content="noindex">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/share.css">
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+                   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+  </script>
+  <script src="js/prefs.js"></script>
+  <script src="js/env.js"></script>
+  <script type="module" src="js/share.js"></script>
+</head>
+<body>
+  <main class="share-page">
+    <p class="small">צפייה בלבד</p><h1>עיצוב ארון משותף</h1>
+    <p id="share-status" role="status">טוען את העיצוב…</p>
+    <div id="share-content" hidden>
+      <section><h2>תצוגת הארון</h2><div id="share-stage" class="share-stage"></div>
+        <button id="share-doors" class="btn sm" type="button" hidden>פתיחת דלתות בתצוגה</button>
+        <p class="small">אפשר לסובב את התצוגה בתלת־ממד כשזמינה.</p></section>
+      <section><h2>מפרט</h2><div id="share-spec"></div></section>
+      <section><h2>מחיר</h2><div id="share-price"></div>
+        <p class="small">המחיר מחושב לפי כללי התמחור העדכניים בעת הצפייה.</p></section>
+    </div>
+  </main>
+</body>
+</html>

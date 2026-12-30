@@ -6,10 +6,11 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import workflow
+from .. import cutlist, domain, workflow
 from ..db import CatalogModel, Configuration, Material, Order, RuleSet, User, audit, get_db
-from ..rules import active_rules
+from ..rules import DEFAULTS, active_rules
 from ..security import error, require_admin
+from ..services import version_data
 from .public import model_view, user_view
 
 router = APIRouter(prefix="/admin")
@@ -50,6 +51,18 @@ def approve(order_id: int, body: ReviewIn, admin: User = Depends(require_admin),
 def revision(order_id: int, body: ReviewIn, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
     """The carpenter edits the order's design via PATCH /configurations/{id} first, then sends it here."""
     return workflow.order_view(db, workflow.revise(db, admin, _order(db, order_id), body.notes), admin=True)
+
+
+@router.get("/orders/{order_id}/cutlist")
+def order_cutlist(order_id: int, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    """Cut list for the version that both the carpenter and the customer approved (task 13)."""
+    order = _order(db, order_id)
+    if order.status not in (workflow.PAYMENT_PENDING, workflow.PAID):
+        raise error(409, "not_approved", "רשימת חיתוך זמינה רק לעיצוב שאושר על ידי הנגר והלקוח")
+    rule = active_rules(db, "constraints")
+    cfg = domain.parse(version_data(db, order.config_id, order.current_version))
+    return {"order_id": order.id, "version": order.current_version, "constraints_version": rule.version,
+            "material": cfg.material, **cutlist.build(cfg, rule.data)}
 
 
 @router.get("/customers")
@@ -146,6 +159,23 @@ def upsert_material(code: str, body: MaterialIn, admin: User = Depends(require_a
 Pair = tuple[int, int]
 
 
+class SheetIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    material: str = Field(min_length=1, max_length=40)
+    thickness: int = Field(ge=1, le=100)
+
+
+class CutlistIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    back: SheetIn
+    drawer_box: SheetIn
+    drawer_bottom: SheetIn
+    slide_gap: int = Field(ge=0, le=100)
+    drawer_box_clearance: int = Field(ge=0, le=500)
+    drawer_back_clearance: int = Field(ge=0, le=500)
+    door_gap: int = Field(ge=0, le=20)
+
+
 class ConstraintsIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     example: bool = True
@@ -162,6 +192,7 @@ class ConstraintsIn(BaseModel):
     sliding_panel_max: int = Field(ge=300, le=3000)
     max_walls_walkin: int = Field(ge=1, le=3)
     max_count: int = Field(ge=0, le=20)
+    cutlist: CutlistIn | None = None  # optional: rule sets published before task 13 have none
 
     @model_validator(mode="after")
     def ranges(self):
@@ -169,6 +200,8 @@ class ConstraintsIn(BaseModel):
             lo, hi = getattr(self, name)
             if not 0 < lo <= hi:
                 raise ValueError(f"{name}: min must be positive and not above max")
+        if self.cutlist and self.cutlist.drawer_box_clearance >= self.drawer_height:
+            raise ValueError("cutlist.drawer_box_clearance: must be smaller than drawer_height")
         return self
 
 
@@ -202,7 +235,11 @@ RULE_SCHEMAS = {"constraints": ConstraintsIn, "pricing": PricingIn}
 @router.get("/rules/{kind}")
 def get_rules(kind: Literal["constraints", "pricing"], admin: User = Depends(require_admin), db: Session = Depends(get_db)):
     rule = active_rules(db, kind)
-    return {"kind": kind, "version": rule.version, "data": rule.data, "created_at": rule.created_at.isoformat()}
+    # Sections added to the defaults after this version was published (e.g. "cutlist"): shown in the form,
+    # but active only once the admin publishes them.
+    missing = {k: v for k, v in DEFAULTS[kind].items() if k not in rule.data}
+    return {"kind": kind, "version": rule.version, "data": rule.data, "created_at": rule.created_at.isoformat(),
+            "missing_defaults": missing}
 
 
 @router.put("/rules/{kind}")
@@ -210,7 +247,7 @@ def put_rules(kind: Literal["constraints", "pricing"], body: dict, admin: User =
               db: Session = Depends(get_db)):
     """Publishes a new version. Stored quotes keep their own snapshot, so history never changes."""
     try:
-        data = RULE_SCHEMAS[kind].model_validate(body).model_dump(mode="json")
+        data = RULE_SCHEMAS[kind].model_validate(body).model_dump(mode="json", exclude_none=True)
     except ValueError as exc:
         raise error(422, "invalid_rules", f"חוקים לא תקינים: {exc}") from exc
     version = active_rules(db, kind).version + 1

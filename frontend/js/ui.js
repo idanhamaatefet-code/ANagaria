@@ -108,7 +108,7 @@ export function header(active) {
   el.innerHTML = `<div class="wrap">
     <a class="logo" href="index.html">${LOGO}<span>הנגריה</span></a>
     <nav aria-label="ראשי">${link("catalog.html", "catalog", "קטלוג")}${link("designer.html?category=wardrobe", "design", "עיצוב ארון")}
-      ${link("index.html#how", "how", "איך זה עובד")}${link("account.html", "account", "האזור האישי")}
+      ${link("start.html", "start", "איך מתחילים")}${link("start.html#how", "how", "איך זה עובד")}${link("account.html", "account", "האזור האישי")}
       ${user?.role === "admin" ? link("admin.html", "admin", "ניהול") : ""}</nav>
     ${a11yButton()}
     ${user ? `<span class="small">${esc(user.name)}</span><button class="btn sm" data-logout>יציאה</button>`

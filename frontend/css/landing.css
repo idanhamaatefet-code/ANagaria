@@ -1,0 +1,39 @@
+/* Landing page only. Always dark, whatever the device setting: the dark values of style.css. */
+html.landing { --bg: #141311; --sf: #1e1c19; --stage: #191613; --ink: #efebe4; --mut: #aaa397; --ln: #35312b; --ctl: #7a7266; --oak: #d6a56c;
+               --gr: #3f7a69; --grt: #8cc4b2; --grs: #1f2e29; --on: #ffffff; --bad: #ff8a80; --bads: #3a1d1a; --zoom: 1; color-scheme: dark; }
+html.landing.a11y-contrast { --bg: #000000; --sf: #000000; --stage: #000000; --ink: #ffffff; --mut: #efebe4; --ln: #aaa397; --ctl: #efebe4;
+                             --gr: #8cc4b2; --grt: #b5e2d3; --grs: #12352b; --on: #000000; --oak: #f0c28a; }
+/* "Text size" zooms <body>, which also stretches vh. */
+html.landing[data-size="1.15"] { --zoom: 1.15; }
+html.landing[data-size="1.3"] { --zoom: 1.3; }
+.landing .site-foot { margin-top: 0; }
+
+#stage { background: radial-gradient(60% 70% at 34% 48%, #3a2d20 0, transparent 100%) var(--stage); }
+.a11y-contrast #stage { background: var(--stage); }
+.scene { position: relative; mask-image: linear-gradient(to right, transparent, #000 9%, #000 91%, transparent); }
+.scene img { width: 100%; height: auto; aspect-ratio: 4/3; display: block; }
+#canvas { display: none; }
+.beat h1, .beat h2 { font-size: clamp(34px, 4vw, 52px); line-height: 1.05; letter-spacing: -.02em; margin: 0 0 14px; text-wrap: balance; }
+.beat p { font-size: 19px; margin: 0; max-width: 30ch; text-wrap: balance; }
+
+/* Still mode: narrow screen, reduced motion, or no 3D */
+html:not(.live) #stage { max-width: 1000px; margin: 0 auto; padding: 40px 5vw 56px; background: none; }
+html:not(.live) .scene { margin-top: 40px; display: grid; gap: 16px; }
+html:not(.live) .beats { display: grid; gap: 28px; margin-bottom: 28px; }
+html:not(.live) .beat h2 { font-size: 28px; margin-bottom: 6px; }
+html:not(.live) .scroll-hint { display: none; }
+
+/* Live mode: a sticky screen inside a 3.5-screen track */
+.live #track { height: calc(350vh / var(--zoom)); }
+.live #stage { position: sticky; top: 0; height: calc(100vh / var(--zoom)); overflow: hidden; display: grid;
+               grid-template-columns: minmax(0, 38fr) minmax(0, 62fr); align-items: center; padding-inline-start: 5vw; }
+.live .beats { display: grid; margin-bottom: 26px; }
+.live .beat { grid-area: 1 / 1; align-self: end; opacity: 0; transform: translateY(10px); transition: opacity .3s, transform .3s var(--ease); }
+.live .beat.on { opacity: 1; transform: none; }
+.live .cta { transition: min-height .3s, font-size .3s, padding .3s; }
+.live #stage[data-beat="5"] .cta { min-height: 60px; padding: 0 32px; font-size: 20px; }
+.live .scene { width: min(100%, calc((100vh / var(--zoom) - 24px) * 4 / 3)); margin-inline: auto; }
+.live #open-img { display: none; }
+.live #canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .35s; }
+.live [data-state="live"] #canvas { opacity: 1; }
+.live [data-state="live"] #poster { opacity: 0; transition: opacity .01s .35s; }

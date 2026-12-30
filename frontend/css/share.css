@@ -1,0 +1,8 @@
+.share-page { max-width: 900px; margin: auto; padding: 24px; }
+.share-page section { margin: 16px 0; padding: 18px; border: 1px solid var(--ln); border-radius: 12px; }
+.share-stage { position: relative; display: grid; place-items: center; height: min(52vh, 480px); min-height: 220px; background: var(--stage); overflow: hidden; }
+.share-stage canvas { display: block; }
+.share-stage svg { max-width: 90%; max-height: 90%; }
+#share-doors[hidden] { display: none; }
+#share-link { width: 100%; padding: 10px; margin: 8px 0; font: inherit; }
+#head-actions { display: flex; gap: 6px; }

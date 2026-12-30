@@ -20,6 +20,16 @@ DEFAULT_CONSTRAINTS = {
     "sliding_panel_max": 1000,     # widest sliding door panel
     "max_walls_walkin": 3,
     "max_count": 8,                # shelves / drawers per cell
+    # Construction assumptions for the cut list (task 13). Common workshop practice, still examples.
+    "cutlist": {
+        "back": {"material": "plywood", "thickness": 5},          # screwed on the rear, covers the full W × H
+        "drawer_box": {"material": "plywood", "thickness": 15},   # drawer box sides and back
+        "drawer_bottom": {"material": "plywood", "thickness": 5},
+        "slide_gap": 13,               # per side, ball-bearing slides
+        "drawer_box_clearance": 50,    # box height = drawer_height - this
+        "drawer_back_clearance": 20,   # space left behind the drawer box
+        "door_gap": 3,                 # between doors and at the carcass edges
+    },
 }
 
 DEFAULT_PRICING = {

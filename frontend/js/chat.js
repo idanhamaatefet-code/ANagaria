@@ -36,7 +36,7 @@ export function createChat(root, hooks) {
       </div>
       <div class="msgs" role="log" aria-label="השיחה עם נועה">${history.map((m) => `<div class="msg ${m.who}">${esc(m.text)}</div>`).join("")}
         ${busy ? `<div class="msg noa muted">נועה חושבת…</div>` : ""}</div>
-      <div class="suggest"></div>
+      <div class="suggest" role="group" aria-label="הצעות לנועה"></div>
       ${listening ? `<div class="listening" role="status"><i></i><i></i><i></i> מקשיבה… לחצו שוב לסיום</div>` : ""}
       <form class="composer"><label class="sr-only" for="chat-in">הודעה לנועה</label>
         <input id="chat-in" autocomplete="off" placeholder="כתבו לנועה…" maxlength="2000" ${busy ? "disabled" : ""}>

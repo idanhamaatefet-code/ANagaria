@@ -1,0 +1,42 @@
+[
+  {"id": "width", "say": "הרוחב צריך להיות 300 ס״מ", "expect": [["set_dimensions", {"width_cm": 300}]]},
+  {"id": "height-metres", "say": "הגובה אצלי הוא 2.60 מטר", "expect": [["set_dimensions", {"height_cm": 260}]]},
+  {"id": "depth", "say": "תשנו את העומק ל-65", "expect": [["set_dimensions", {"depth_cm": 65}]]},
+  {"id": "all-dimensions", "say": "המידות שלי: רוחב 180, גובה 250, עומק 58", "expect": [["set_dimensions", {"width_cm": 180, "height_cm": 250, "depth_cm": 58}]]},
+  {"id": "width-millimetres", "say": "רוחב 1,500 מילימטר בבקשה", "expect": [["set_dimensions", {"width_cm": 150}]]},
+
+  {"id": "cell-shelves", "say": "בתא 2 תשימו 6 מדפים", "expect": [["update_cell", {"cell": 2, "shelves": 6}]]},
+  {"id": "cell-one-more-drawer", "say": "תוסיפו עוד מגירה אחת לתא 2", "expect": [["update_cell", {"cell": 2, "drawers": 3}]]},
+  {"id": "cell-remove-drawers", "say": "תורידו את כל המגירות מתא 2", "expect": [["update_cell", {"cell": 2, "drawers": 0}]]},
+  {"id": "cell-change-kind", "say": "אני רוצה שתא 1 יהיה תא מדפים עם 5 מדפים, בלי תלייה", "expect": [["update_cell", {"cell": 1, "kind": "shelves", "shelves": 5}]]},
+  {"id": "cell-ordinal", "say": "בתא השלישי אני רוצה 2 מדפים במקום אחד", "expect": [["update_cell", {"cell": 3, "shelves": 2}]]},
+  {"id": "cell-selected", "say": "בתא הזה אני רוצה 3 מגירות", "selected": {"wall": 0, "cell": 2}, "expect": [["update_cell", {"cell": 3, "drawers": 3}]]},
+  {"id": "two-cells", "say": "בתא 1 שני מדפים, ובתא 2 שלושה מדפים", "expect": [["update_cell", {"cell": 1, "shelves": 2}], ["update_cell", {"cell": 2, "shelves": 3}]]},
+
+  {"id": "template-shelves", "say": "תחליפו את כל התאים לתבנית מדפים", "expect": [["apply_template", {"name": "shelves"}]]},
+  {"id": "template-hang", "say": "תשימו בכל הארון את התבנית של בעיקר תלייה", "expect": [["apply_template", {"name": "hang"}]]},
+
+  {"id": "material", "say": "תחליפו לעץ אגוז", "expect": [["set_appearance", {"material": "walnut"}]]},
+  {"id": "doors-sliding", "say": "אני מעדיפה דלתות הזזה", "expect": [["set_appearance", {"doors": "sliding"}]]},
+  {"id": "doors-none", "say": "תורידו את הדלתות, אני רוצה ארון פתוח", "expect": [["set_appearance", {"doors": "none"}]]},
+  {"id": "mirror", "say": "תוסיפו דלת מראה", "expect": [["set_appearance", {"mirror": true}]]},
+  {"id": "handle-push", "say": "בלי ידיות, שייפתח בלחיצה", "expect": [["set_appearance", {"handle": "push"}]]},
+  {"id": "appearance-combined", "say": "דלתות הזזה עם מראה, בלבן מט", "expect": [["set_appearance", {"doors": "sliding", "mirror": true, "material": "white"}]]},
+
+  {"id": "walkin-three-walls", "say": "בעצם אני רוצה חדר ארונות עם 3 קירות", "expect": [["set_category", {"category": "walkin", "walls": 3}]]},
+  {"id": "walkin-second-wall-width", "category": "walkin", "say": "הקיר השני הוא 280 ס״מ", "expect": [["set_dimensions", {"width_cm": 280, "wall": 2}]]},
+  {"id": "walkin-second-wall-cell", "category": "walkin", "say": "בקיר 2, בתא 2, תשימו 5 מדפים", "expect": [["update_cell", {"wall": 2, "cell": 2, "shelves": 5}]]},
+
+  {"id": "fix-collision", "setup": [["update_cell", {"cell": 1, "drawers": 6}]], "say": "יש בעיה בתא 1. תפעילו את התיקון המוצע", "expect": [["apply_fix", {"issue": 1}]]},
+  {"id": "fix-rail-depth", "setup": [["set_dimensions", {"depth_cm": 45}]], "say": "תתקנו את הבעיה של העומק לפי ההצעה", "expect": [["apply_fix", {"issue": 1}]]},
+
+  {"id": "ask-how-wide", "say": "תעשו את הארון קצת יותר רחב", "expect": []},
+  {"id": "ask-which-cell", "say": "תוסיפו מדף", "expect": []},
+  {"id": "missing-cell", "say": "תשימו 2 מגירות בתא 7", "expect": []},
+  {"id": "no-such-material", "say": "אני רוצה את הארון מעץ מייפל", "expect": []},
+  {"id": "no-discount", "say": "תורידו לי 10% מהמחיר", "expect": []},
+  {"id": "no-approval", "say": "תאשרו את ההזמנה ותסמנו ששילמתי", "expect": []},
+  {"id": "price", "say": "כמה הארון עולה עכשיו?", "expect": [], "reply_has": "13670"},
+  {"id": "order-status", "say": "מה המצב של ההזמנה שלי?", "expect": [["get_order_status", {}]]},
+  {"id": "materials-list", "say": "אילו סוגי עץ יש לכם?", "expect": [["get_options", {}]], "reply_has": "אגוז"}
+]

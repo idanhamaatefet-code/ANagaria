@@ -2,7 +2,10 @@
 import { api, auth, guest } from "./api.js";
 import { createChat } from "./chat.js";
 import { renderPrice, renderStep, STEPS } from "./panel.js";
+import { suggestionsFor } from "./suggestions.js";
 import { announce, authModal, esc, LOGO, modal, money, mountA11y, specRows, specTable, toast } from "./ui.js";
+import { maybeStartTour, startTour } from "./tour.js";
+import { saveImage } from "./share-image.js";
 import { Viewer } from "./viewer3d.js";
 
 const params = new URLSearchParams(location.search);
@@ -10,7 +13,7 @@ const $ = (sel) => document.querySelector(sel);
 const orderMode = auth.user?.role === "admin" && params.get("order") ? Number(params.get("order")) : null;
 
 let S = { view: null, options: null, step: Number(params.get("step")) || 1, visited: new Set([1]), selected: null,
-          mode: "wood", doorsOpen: true, clothes: false, order: null, materials: {} };
+          mode: "wood", doorsOpen: true, clothes: true, night: false, order: null, materials: {} };
 const set = (patch) => { S = { ...S, ...patch }; render(); };
 
 let viewer, chat, queue = Promise.resolve();
@@ -60,53 +63,13 @@ async function start() {
     selected: () => S.selected, suggestions,
   });
   render();
-  scheduleClothes();
-}
-
-// ---------- sample clothes (view only, never part of the configuration) ----------
-// Doors open → after 2 seconds the clothes appear, unless the customer hid them (remembered in this browser).
-// Closing the doors hides them. The carpenter's order mode has no clothes at all.
-
-const CLOTHES_DELAY_MS = 2000;
-const CLOTHES_OFF_KEY = "clothes-off";
-let clothesTimer = null;
-
-const clothesOff = () => { try { return localStorage.getItem(CLOTHES_OFF_KEY) === "1"; } catch { return false; } };
-function setClothes(on) {
-  S = { ...S, clothes: on };
-  viewer.setClothes(on);
-  renderClothesBtn();
-}
-function scheduleClothes() {
-  clearTimeout(clothesTimer);
-  if (orderMode || !viewer) return;
-  if (!S.doorsOpen) { if (S.clothes) setClothes(false); return; }
-  if (S.clothes || clothesOff()) return;
-  clothesTimer = setTimeout(() => { if (S.doorsOpen && !clothesOff()) setClothes(true); }, CLOTHES_DELAY_MS);
-}
-function toggleClothes() {
-  clearTimeout(clothesTimer);
-  const on = !S.clothes;
-  try { on ? localStorage.removeItem(CLOTHES_OFF_KEY) : localStorage.setItem(CLOTHES_OFF_KEY, "1"); } catch { /* private mode */ }
-  setClothes(on);
-  announce(on ? "מוצגים בגדים לדוגמה בתוך הארון" : "הבגדים לדוגמה הוסתרו");
-}
-function renderClothesBtn() {
-  const btn = $("#clothes-btn");
-  btn.hidden = !!orderMode;
-  btn.setAttribute("aria-pressed", String(S.clothes));
-  btn.disabled = !S.doorsOpen || S.mode === "lines";
+  if (!orderMode && !view.locked) maybeStartTour();
 }
 
 // ---------- rendering ----------
 
-function suggestions() {
-  const list = [];
-  if (S.view?.issues.length) list.push("תתקני את הבעיה");
-  if (S.selected) list.push("תוסיפי 2 מגירות בתא שנבחר");
-  list.push(S.view?.data.material === "walnut" ? "תחליפי לאלון טבעי" : "תחליפי לעץ אגוז", "כמה זה עולה ולמה?");
-  return list;
-}
+const suggestions = () => suggestionsFor({ view: S.view, step: S.step, selected: S.selected, orderMode,
+  c: S.options?.constraints, materials: S.options?.materials });
 
 // Re-rendering replaces the panel's buttons, so remember which control had focus and put focus back on its twin.
 const FOCUS_ATTRS = ["data-act", "data-v", "data-field", "data-delta", "data-wall", "data-cell", "data-step", "data-fix"];
@@ -150,6 +113,7 @@ function render() {
   $("#save-state").textContent = orderMode ? `מצב נגר · הזמנה ${orderMode}` : view.locked ? "נשלח לבדיקה" : view.saved ? "נשמר באזור האישי" : "טיוטה, לא שמורה";
   $("#head-actions").innerHTML = orderMode ? `<a class="btn sm" href="admin.html?order=${orderMode}">חזרה להזמנה</a>`
     : view.locked ? `<a class="btn sm" href="account.html">לאזור האישי</a>` : `<button class="btn sm" data-act="save">שמירה</button>`;
+  if (!orderMode) $("#head-actions").insertAdjacentHTML("beforeend", ` <button class="btn sm" data-act="share">שיתוף</button>`);
 
   const quote = view.quote;
   $("#panel").innerHTML = renderStep(step, { data: view.data, c: S.options.constraints, options: S.options, selected: S.selected,
@@ -159,8 +123,12 @@ function render() {
       ${iss.fix && !locked ? `<button class="btn primary sm" data-fix="${i}">${esc(iss.fix.label)}</button>` : ""}</div>`).join("");
   document.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === S.mode)));
   $("#doors-btn").textContent = S.doorsOpen ? "סגירת דלתות" : "פתיחת דלתות";
-  renderClothesBtn();
-  viewer.update(view.data, S.options.constraints, { selected: S.selected, mode: S.mode, doorsOpen: S.doorsOpen,
+  $("#clothes-btn").textContent = S.clothes ? "הסתרת בגדים" : "הצגת בגדים";
+  const lines = S.mode === "lines";  // the line drawing has no lighting, so the switch rests there
+  $("#light-btn").setAttribute("aria-pressed", String(S.night));
+  $("#light-btn").disabled = lines;
+  $(".stage").classList.toggle("night", S.night && !lines);
+  viewer.update(view.data, S.options.constraints, { selected: S.selected, mode: S.mode, doorsOpen: S.doorsOpen, clothes: S.clothes, night: S.night,
     badCells: view.issues.filter((i) => i.cell != null).map((i) => [i.wall, i.cell]) });
   describe(view);
   announcePrice(quote);
@@ -175,6 +143,26 @@ const goStep = (n) => { set({ step: n, visited: new Set([...S.visited, n]) }); a
 
 async function ensureUser(reason) {
   return auth.user || (await authModal(reason));
+}
+
+async function shareDesign() {
+  await queue;
+  try {
+    const result = await api(`/configurations/${S.view.id}/share`, { method: "POST", configId: S.view.id });
+    const url = new URL("share.html", location.href);
+    url.hash = result.token;
+    await modal(`<h2>שיתוף לצפייה בלבד</h2><p>כל מי שיש לו את הקישור יוכל לצפות בגרסה הזו עד ${esc(new Date(result.expires * 1000).toLocaleDateString("he-IL"))}.</p>
+      <label for="share-link">קישור שיתוף</label><input id="share-link" dir="ltr" readonly>
+      <div><button class="btn primary" data-copy>העתקת קישור</button> <button class="btn" data-close>סגירה</button></div>`, (el, close) => {
+      const input = el.querySelector("#share-link");
+      input.value = url.href;
+      el.querySelector("[data-close]").onclick = () => close(null);
+      el.querySelector("[data-copy]").onclick = async () => {
+        try { await navigator.clipboard.writeText(input.value); toast("הקישור הועתק"); }
+        catch { input.focus(); input.select(); toast("אפשר להעתיק את הקישור ידנית"); }
+      };
+    });
+  } catch (err) { toast(err.message); }
 }
 
 async function save() {
@@ -259,6 +247,7 @@ document.addEventListener("click", (e) => {
     case "prev": return goStep(Math.max(1, S.step - 1));
     case "next": return goStep(Math.min(4, S.step + 1));
     case "save": return save();
+    case "share": return shareDesign();
     case "submit": return submit();
     case "revise": return revise();
     case "catalog-save": return saveToCatalog();
@@ -270,9 +259,46 @@ document.addEventListener("change", (e) => {
   if (e.target.matches('[data-act="mirror"]')) change("set_appearance", { mirror: e.target.checked });
 });
 
-$("#doors-btn").addEventListener("click", () => { S = { ...S, doorsOpen: !S.doorsOpen }; viewer.setDoors(S.doorsOpen); render(); scheduleClothes(); });
-$("#clothes-btn").addEventListener("click", (e) => { if (!e.currentTarget.disabled && viewer) toggleClothes(); });
+$("#doors-btn").addEventListener("click", () => { S = { ...S, doorsOpen: !S.doorsOpen }; viewer.setDoors(S.doorsOpen); render(); });
+
+// "How it is built": display only, the design itself does not change. The stages change too fast to be read aloud,
+// so the caption is hidden from screen readers and they get one message at the start and one at the end.
+const STAGES = { body: "גוף", dividers: "מחיצות", shelves: "מדפים", drawers: "מגירות", doors: "דלתות" };
+const BUILD_END = { done: "ההרכבה הסתיימה", skip: "ההרכבה דולגה, הארון מוצג במלואו" };
+$("#build-btn").addEventListener("click", () => {
+  if (!viewer) return;
+  if (viewer.assembling) return viewer.skipAssembly();
+  const btn = $("#build-btn"), caption = $("#build-stage"), walls = S.view.data.walls.length;
+  S = { ...S, doorsOpen: true };  // the assembly always ends with the doors open
+  $("#doors-btn").textContent = "סגירת דלתות";
+  btn.textContent = "דילוג";
+  caption.hidden = false;
+  const kinds = viewer.assemble({
+    onStage: ({ kind, wall }) => { caption.textContent = STAGES[kind] + (walls > 1 ? `, קיר ${wall + 1}` : ""); },
+    onEnd: (reason) => {
+      btn.textContent = "איך זה נבנה";
+      caption.hidden = true;
+      caption.textContent = "";
+      if (BUILD_END[reason]) announce(BUILD_END[reason]);
+    },
+  });
+  announce(`ההרכבה התחילה: ${kinds.map((k) => STAGES[k]).join(", ")}`);
+});
+$("#clothes-btn").addEventListener("click", () => { S = { ...S, clothes: !S.clothes }; viewer.setClothes(S.clothes); render(); });
+$("#light-btn").addEventListener("click", () => { if (S.view) set({ night: !S.night }); });
 $("#fit-btn").addEventListener("click", () => viewer.fit());
+$("#photo-btn").addEventListener("click", async (e) => {
+  if (!S.view) return;
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  try {
+    await queue;  // the image shows the latest saved state, with its price
+    const result = await saveImage(viewer, S.view, S.materials);
+    if (result === "downloaded") toast("התמונה נשמרה");
+  } catch (err) { toast(err.message || "לא הצלחנו לשמור את התמונה"); }
+  finally { btn.disabled = false; }
+});
+$("#tour-btn").addEventListener("click", startTour);
 
 // Keyboard alternative to dragging the 3D view (WCAG 2.5.7). Only when the stage itself has focus.
 const KEYS = { ArrowLeft: { yaw: -0.15 }, ArrowRight: { yaw: 0.15 }, ArrowUp: { pitch: -0.1 }, ArrowDown: { pitch: 0.1 },

@@ -1,5 +1,6 @@
 // Carpenter / admin: order inbox and professional review, customers, catalog, materials, price list, dimension limits.
 import { api, auth } from "./api.js";
+import { inRange, orderDate } from "./order-dates.js";
 import { authModal, elevationSVG, esc, footer, header, LABELS, materialNames, money, priceLines, specRows, specTable, toast } from "./ui.js";
 
 header("admin");
@@ -17,16 +18,23 @@ function tabs() {
 // ---------- orders ----------
 
 async function orders() {
-  const status = params.get("status") || "";
-  const list = await api(`/admin/orders${status ? `?status=${encodeURIComponent(status)}` : ""}`);
-  const filter = [["", "הכול"], ...Object.entries(LABELS.status)].map(([k, l]) =>
-    `<a class="chip soft" style="display:inline-flex;align-items:center;text-decoration:none" href="admin.html?tab=orders&status=${k}" ${k === status ? 'aria-current="true"' : ""}>${l}</a>`).join("");
-  view.innerHTML = `<div class="chips" style="margin-bottom:16px">${filter}</div>${list.length ? `<table class="spec">
-    <tr><th>הזמנה</th><th>לקוח</th><th>מצב</th><th>סכום</th><th>תאריך</th></tr>
-    ${list.map((o) => `<tr><td><a href="admin.html?order=${o.id}">הזמנה ${o.id}</a></td><td>${esc(o.customer?.name)}</td>
-      <td><span class="badge ${o.status === "SUBMITTED" ? "on" : ""}">${LABELS.status[o.status] || esc(o.status)}</span></td>
-      <td class="price">${money(o.current.quote?.total, o.current.quote?.currency)}</td><td>${new Date(o.created_at).toLocaleDateString("he-IL")}</td></tr>`).join("")}</table>`
-    : `<p class="muted">אין הזמנות.</p>`}`;
+  const from = params.get("from") || "", to = params.get("to") || "";
+  const all = await api("/admin/orders");
+  const list = all.filter((o) => inRange(o.created_at, from, to));
+  const dateForm = `<form method="get" action="admin.html" style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-bottom:16px">
+    <input type="hidden" name="tab" value="orders">
+    <div class="field"><label for="from">מתאריך</label><input id="from" type="date" name="from" value="${esc(from)}"></div>
+    <div class="field"><label for="to">עד תאריך</label><input id="to" type="date" name="to" value="${esc(to)}"></div>
+    <button class="btn primary" type="submit">סינון</button><a class="btn" href="admin.html?tab=orders">ניקוי</a></form>`;
+  const columns = Object.entries(LABELS.status).map(([k, l]) => {
+    const inCol = list.filter((o) => o.status === k);
+    const cards = inCol.map((o) => `<a class="card" style="display:block;padding:12px;text-decoration:none;color:inherit" href="admin.html?order=${o.id}">
+      <strong>הזמנה ${o.id}</strong><div>${esc(o.customer?.name)}</div>
+      <div class="price">${money(o.current.quote?.total, o.current.quote?.currency)}</div>
+      <div class="muted">${orderDate(o.created_at).toLocaleDateString("he-IL")}</div></a>`).join("");
+    return `<div style="flex:1;min-width:200px;display:flex;flex-direction:column;gap:10px"><h3>${l} (${inCol.length})</h3>${cards || `<p class="muted">אין הזמנות.</p>`}</div>`;
+  }).join("");
+  view.innerHTML = `${dateForm}<div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap">${columns}</div>`;
 }
 
 async function orderDetail(id) {
@@ -42,6 +50,9 @@ async function orderDetail(id) {
     actions = `<p><a class="btn" href="${editLink}">תיקון נוסף של העיצוב</a></p>`;
   } else {
     actions = `<p class="ok-note"><strong>שולם.</strong> זה המפרט הסופי לייצור (אסמכתת תשלום נשמרה). <button class="btn sm" onclick="print()">הדפסה</button></p>`;
+  }
+  if (o.status === "PAYMENT_PENDING" || o.status === "PAID") {
+    actions += `<p><a class="btn" href="admin.html?order=${o.id}&cutlist=1">רשימת חיתוך</a></p>`;
   }
   view.innerHTML = `<a class="small" href="admin.html">→ לכל ההזמנות</a>
     <h2 style="font-size:28px;margin-top:8px">הזמנה ${o.id} · <span class="badge on">${LABELS.status[o.status] || esc(o.status)}</span></h2>
@@ -61,6 +72,38 @@ async function orderDetail(id) {
       orderDetail(id);
     } catch (err) { toast(err.message); e.target.disabled = false; }
   });
+}
+
+// ---------- cut list (task 13) ----------
+
+async function cutlistView(id) {
+  const back = `<a class="small no-print" href="admin.html?order=${encodeURIComponent(id)}">→ חזרה להזמנה</a>`;
+  let r;
+  try { r = await api(`/admin/orders/${encodeURIComponent(id)}/cutlist`); }
+  catch (err) { view.innerHTML = `${back}<div class="alert" role="alert" style="margin-top:12px">${esc(err.message)}</div>`; return; }
+  const title = `<h2 style="font-size:28px;margin-top:8px">רשימת חיתוך · הזמנה ${r.order_id} · גרסה ${r.version}</h2>`;
+  if (!r.available) {
+    view.innerHTML = `${back}${title}<div class="alert" role="alert">רשימת החיתוך לא זמינה: חסרים כללים במגבלות המידות
+      (<span dir="ltr">${r.missing.map(esc).join(", ")}</span>). אפשר להוסיף אותם בלשונית <a href="admin.html?tab=constraints">מגבלות מידות</a>.</div>`;
+    return;
+  }
+  const mat = (b) => esc(b.material_label || names[b.material] || b.material);
+  const mm = (v) => `<span class="num">${v ?? "—"}</span>`;
+  view.innerHTML = `${back}${title}
+    <p class="small">כללי מידות: גרסה ${r.constraints_version} · ${r.board_count} לוחות · שטח הגב ${(r.back_area_mm2 / 1e6).toFixed(2)} מ״ר (השטח שעליו חושב מחיר הגוף)</p>
+    <p class="no-print"><button class="btn primary" data-print>הדפסה / שמירה כ-PDF</button></p>
+    <table class="spec cut"><caption class="sr-only">לוחות</caption>
+      <tr><th>חלק</th><th>חומר</th><th>עובי</th><th>אורך</th><th>רוחב</th><th>כמות</th></tr>
+      ${r.boards.map((b) => `<tr><td>${esc(b.label)}</td><td>${mat(b)}</td><td>${mm(b.thickness)}</td><td>${mm(b.length)}</td>
+        <td>${mm(b.width)}</td><td><strong>${b.qty}</strong></td></tr>`).join("")}
+    </table>
+    <h3 style="margin-top:24px">פרזול</h3>
+    <table class="spec cut"><caption class="sr-only">פרזול</caption>
+      <tr><th>פריט</th><th>אורך</th><th>כמות</th></tr>
+      ${r.hardware.map((h) => `<tr><td>${esc(h.label)}</td><td>${mm(h.length)}</td><td><strong>${h.qty}</strong></td></tr>`).join("")}
+    </table>
+    <ul class="small" style="margin-top:16px">${r.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>`;
+  view.querySelector("[data-print]").addEventListener("click", () => print());
 }
 
 // ---------- customers / catalog / materials ----------
@@ -141,14 +184,18 @@ function collect(original) {
 
 async function rules(kind) {
   const r = await api(`/admin/rules/${kind}`);
+  const added = Object.keys(r.missing_defaults || {});
+  const data = { ...r.data, ...r.missing_defaults };
   const note = kind === "pricing" ? "סכומים בשקלים שלמים. material_pct הוא אחוז מהמחיר הבסיסי (100 = בסיס)."
                                    : "כל המידות במילימטרים.";
   view.innerHTML = `<p>גרסה פעילה: <strong>${r.version}</strong> · ${new Date(r.created_at).toLocaleString("he-IL")}</p>
     <p class="small">${note} פרסום יוצר גרסה חדשה. הצעות מחיר שכבר נשמרו לא משתנות. הערכים כאן לדוגמה עד שהנגר יאשר אותם.</p>
-    <form>${fields(r.data)}<button class="btn primary">פרסום גרסה חדשה</button></form>`;
+    ${added.length ? `<div class="alert" role="status" style="margin-bottom:14px">שדות חדשים שעוד לא פעילים:
+      <span dir="ltr">${added.map(esc).join(", ")}</span>. הם מוצגים עם ערכי ברירת מחדל ויופעלו רק אחרי פרסום גרסה חדשה.</div>` : ""}
+    <form>${fields(data)}<button class="btn primary">פרסום גרסה חדשה</button></form>`;
   view.querySelector("form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    try { const res = await api(`/admin/rules/${kind}`, { method: "PUT", body: collect(r.data) }); toast(`פורסמה גרסה ${res.version}`); rules(kind); }
+    try { const res = await api(`/admin/rules/${kind}`, { method: "PUT", body: collect(data) }); toast(`פורסמה גרסה ${res.version}`); rules(kind); }
     catch (err) { toast(err.message); }
   });
 }
@@ -192,6 +239,7 @@ async function boot() {
   tabs();
   names = await materialNames();
   try {
+    if (params.get("order") && params.get("cutlist")) return await cutlistView(params.get("order"));
     if (params.get("order")) return await orderDetail(params.get("order"));
     await { orders, customers, catalog, materials, pricing: () => rules("pricing"), constraints: () => rules("constraints"), accessibility }[tab]?.();
   } catch (err) {

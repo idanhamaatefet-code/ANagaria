@@ -14,6 +14,12 @@ def _money(value: Decimal) -> int:
     return int(value.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
 
+def body_area_mm2(cfg: Config) -> int:
+    """Front area of the carcass that body_per_m2 is charged on: sum of wall widths × height.
+    The cut list's back panels cover exactly this area (tests/test_cutlist.py checks it)."""
+    return sum(w.width for w in cfg.walls) * cfg.height
+
+
 def comparable(cfg: dict) -> dict:
     return {k: v for k, v in cfg.items() if k != "model_id"}
 
@@ -40,7 +46,7 @@ def calculate(cfg: Config, p: dict, c: dict, fixed: tuple[str, int] | None = Non
         return Decimal(str(node))
 
     lines = []
-    area = Decimal(sum(w.width for w in cfg.walls) * cfg.height) / Decimal(1_000_000)
+    area = Decimal(body_area_mm2(cfg)) / Decimal(1_000_000)
     rate, pct = rule("body_per_m2"), rule("material_pct", cfg.material)
     if rate is not None and pct is not None:
         lines.append({"key": "body", "label": f"גוף הארון ({LABELS.get(cfg.material, cfg.material)})",

@@ -48,6 +48,27 @@ def read_token(token: str) -> int | None:
     return int(uid)
 
 
+def make_share_token(config_id: str, version: int, expires: int) -> str:
+    """A separate, purpose-bound credential for one read-only design version."""
+    payload = f"share1.{config_id}.{version}.{expires}"
+    return f"{payload}.{_sign('design-share:' + payload)}"
+
+
+def read_share_token(token: str) -> tuple[str, int, int] | None:
+    if len(token) > 256 or not token.isascii():
+        return None
+    parts = token.split(".")
+    if len(parts) != 5:
+        return None
+    purpose, config_id, version, expires, sig = parts
+    if purpose != "share1" or not config_id or not version.isascii() or not version.isdigit() or not expires.isascii() or not expires.isdigit():
+        return None
+    payload = ".".join(parts[:4])
+    if not hmac.compare_digest(sig, _sign("design-share:" + payload)) or int(expires) <= time.time():
+        return None
+    return config_id, int(version), int(expires)
+
+
 def error(status: int, code: str, message: str, **extra) -> HTTPException:
     return HTTPException(status_code=status, detail={"code": code, "message": message, **extra})
 

@@ -1,12 +1,14 @@
 // Catalog list with side filters (U07).
 import { api } from "./api.js";
-import { cm, ltr, elevationSVG, esc, footer, header, LABELS, money } from "./ui.js";
+import { compareRows, MAX_PICK, MIN_PICK, togglePick } from "./compare.js";
+import { announce, cm, ltr, elevationSVG, esc, footer, header, LABELS, money } from "./ui.js";
 
 header("catalog");
 footer();
 
 const customize = new URLSearchParams(location.search).has("customize");
 let models = [], materials = [];
+let picked = [], comparing = false;
 let F = { type: "all", doors: "all", maxWidth: 0, material: "all", sort: "rec" };
 const set = (patch) => { F = { ...F, ...patch }; render(); };
 const width = (m) => m.template.walls.reduce((s, w) => s + w.width, 0);
@@ -22,6 +24,9 @@ function filters() {
     + `<button class="btn ghost" data-clear>ניקוי סינון</button>`;
 }
 
+const dims = (d) => ltr(`${d.walls.map((w) => cm(w.width)).join(" + ")} × ${cm(d.height)} × ${cm(d.depth)}`);
+const priceText = (m) => (m.price.available ? money(m.price.total, m.price.currency) : "אין מחיר");
+
 function row(m) {
   const d = m.template, mat = materials.find((x) => x.code === d.material);
   return `<article class="card" style="display:flex;gap:20px;align-items:center;flex-wrap:wrap">
@@ -31,6 +36,8 @@ function row(m) {
       ${m.description ? `<p class="small" style="margin:4px 0 0">${esc(m.description)}</p>` : ""}</div>
     <div style="text-align:end;min-width:180px"><span class="small">${m.price.mode === "fixed" ? "מחיר קבוע" : "מחיר מחושב"}</span>
       <div class="price" style="font-size:24px;font-weight:700">${m.price.available ? money(m.price.total, m.price.currency) : "אין מחיר"}</div>
+      <label class="switch" style="justify-content:flex-end"><input type="checkbox" data-pick="${m.id}" ${picked.includes(m.id) ? "checked" : ""}
+        ${!picked.includes(m.id) && picked.length >= MAX_PICK ? "disabled" : ""}> להשוואה</label>
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px;flex-wrap:wrap">
         <a class="btn primary sm" href="designer.html?model=${m.id}">התאמה אישית</a>
         ${customize ? "" : `<a class="btn sm" href="designer.html?model=${m.id}&step=4">פרטים ותלת-ממד</a>`}</div></div></article>`;
@@ -45,7 +52,80 @@ function render() {
   document.getElementById("count").textContent = `${list.length} דגמים${customize ? " · בחרו דגם להתאמה אישית" : ""}`;
   document.getElementById("results").innerHTML = list.length ? list.map(row).join("")
     : `<div class="card"><p>אין דגמים שמתאימים לסינון.</p><a class="link-arrow" href="designer.html?category=wardrobe">עיצוב מאפס</a></div>`;
+  syncCompare();
 }
+
+// ---------- comparison (task 11) ----------
+
+const ROW_LABELS = ["מידות (רוחב × גובה × עומק)", "חומר", "דלתות", "מחיר"];
+
+function column(m) {
+  const d = m.template, mat = materials.find((x) => x.code === d.material);
+  return [dims(d) + " ס״מ", mat?.name || d.material, LABELS.doors[d.doors], priceText(m)];
+}
+
+function compareTable() {
+  const chosen = picked.map((id) => models.find((m) => m.id === id)).filter(Boolean);
+  const rows = compareRows(ROW_LABELS, chosen.map(column));
+  const head = chosen.map((m) => `<th scope="col"><div class="thumb">${elevationSVG(m.template, { width: 120 })}</div>
+      <span class="small">${LABELS.category[m.template.category]}</span><div>${esc(m.title)}</div>
+      <div class="cmp-actions"><a class="btn primary sm" href="designer.html?model=${m.id}" aria-label="התאמה אישית: ${esc(m.title)}">התאמה אישית</a>
+        <button type="button" class="btn sm" data-unpick="${m.id}" aria-label="הסרה: ${esc(m.title)} מההשוואה">הסרה</button></div></th>`).join("");
+  return `<div class="cmp-scroll" role="region" aria-label="טבלת השוואה" tabindex="0"><table class="cmp">
+    <thead><tr><td></td>${head}</tr></thead><tbody>
+    ${rows.map((r) => `<tr class="${r.differs ? "diff" : ""}"><th scope="row">${esc(r.label)}${r.differs ? ` <span class="badge on">שונה</span>` : ""}</th>
+      ${r.values.map((v) => `<td class="${r.label === "מחיר" ? "price" : ""}">${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+
+const pickedText = () => `נבחרו ${picked.length} מתוך ${MAX_PICK} דגמים${picked.length < MIN_PICK ? ". בחרו עוד דגם כדי להשוות" : ""}`;
+
+/** Updates checkboxes, the bottom bar and the table in place, so keyboard focus stays where it is. */
+function syncCompare() {
+  if (picked.length < MIN_PICK) comparing = false;
+  document.querySelectorAll("[data-pick]").forEach((box) => {
+    const id = Number(box.dataset.pick), on = picked.includes(id);
+    box.checked = on;
+    box.disabled = !on && picked.length >= MAX_PICK;
+  });
+  const bar = document.getElementById("compare-bar");
+  bar.hidden = picked.length === 0;
+  document.body.classList.toggle("has-compare-bar", picked.length > 0);
+  bar.innerHTML = picked.length ? `<span>${pickedText()}</span>
+    <button type="button" class="btn primary sm" data-compare ${picked.length < MIN_PICK ? "disabled" : ""}>${comparing ? "עדכון ההשוואה" : "השוואה"}</button>
+    <button type="button" class="btn sm" data-pick-clear>ניקוי הבחירה</button>` : "";
+  const panel = document.getElementById("compare");
+  panel.hidden = !comparing;
+  panel.innerHTML = comparing ? `<div class="cmp-head"><h2 id="compare-title" tabindex="-1">השוואת דגמים</h2>
+      <button type="button" class="btn sm" data-compare-close>חזרה לקטלוג</button></div>
+    <p class="small">שורות עם התווית "שונה" הן שורות שבהן הדגמים נבדלים.</p>${compareTable()}` : "";
+}
+
+function pick(id) {
+  picked = togglePick(picked, id);
+  syncCompare();
+  announce(pickedText());
+}
+
+document.addEventListener("change", (e) => { if (e.target.matches("[data-pick]")) pick(Number(e.target.dataset.pick)); });
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-compare], [data-compare-close], [data-pick-clear], [data-unpick]");
+  if (!t) return;
+  if (t.hasAttribute("data-compare")) {
+    comparing = true;
+    syncCompare();
+    const title = document.getElementById("compare-title");
+    title.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    title.focus({ preventScroll: true });
+  }
+  if (t.hasAttribute("data-compare-close")) { comparing = false; syncCompare(); document.querySelector("[data-compare]")?.focus(); }
+  if (t.hasAttribute("data-pick-clear")) { picked = []; syncCompare(); announce("הבחירה נוקתה"); }
+  if (t.hasAttribute("data-unpick")) {
+    picked = picked.filter((id) => id !== Number(t.dataset.unpick));
+    syncCompare();
+    announce(pickedText());
+    (document.getElementById("compare-title") || document.querySelector("#results input"))?.focus();
+  }
+});
 
 document.getElementById("filters").addEventListener("click", (e) => {
   const b = e.target.closest("button");

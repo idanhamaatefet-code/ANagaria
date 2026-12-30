@@ -23,6 +23,8 @@ Without them, the designer works manually and Noa reports that she is unavailabl
 
 Tests: `cd backend && .venv/Scripts/python -m pytest -q` (domain rules, pricing, permissions, order/revision/payment flow, agent gateway with a fake Claude).
 
+Noa's behaviour evals: `cd backend && .venv/Scripts/python -m tests.evals` (calls the real Claude API, so every run costs money; see `backend/tests/evals/README.md`).
+
 ## How it fits together
 
 - **One state, one write path.** Manual edits, the text/voice agent and the carpenter all change a design through

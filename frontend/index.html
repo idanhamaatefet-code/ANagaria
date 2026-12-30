@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="he" dir="rtl">
+<html lang="he" dir="rtl" class="landing">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,50 +7,41 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&display=swap">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/landing.css">
   <script src="js/prefs.js"></script>
+  <script src="js/landing-mode.js"></script>
   <script src="js/env.js"></script>
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+                   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+  </script>
 </head>
 <body>
 <main>
-  <section class="hero">
-    <div class="hero-text">
-      <h1>ארון בדיוק במידות שלכם, מעוצב אצלכם בבית</h1>
-      <p>מעצבים ארון או חדר ארונות בתלת-ממד, לבד או עם נועה, העוזרת הדיגיטלית. מקבלים מחיר מיד, והנגר בודק כל עיצוב לפני הייצור.</p>
-      <div class="hero-cta">
-        <a class="btn primary" href="designer.html?category=wardrobe">מתחילים לעצב</a>
-        <a class="btn" href="catalog.html">לקטלוג</a>
+  <div id="track">
+    <div id="stage" data-state="poster" data-beat="0" data-progress="0">
+      <div class="copy">
+        <div class="beats">
+          <section class="beat on"><h1>ארון בדיוק במידות שלכם, מעוצב אצלכם בבית</h1><p class="scroll-hint">גוללים ורואים ממה הוא בנוי.</p></section>
+          <section class="beat"><h2>הדלתות</h2><p>הסוג, המספר, הידיות והמראה משפיעים על המחיר.</p></section>
+          <section class="beat"><h2>הפנים</h2><p>המחיר נקבע לפי המדפים, המגירות והמוטות שבחרתם.</p></section>
+          <section class="beat"><h2>הגוף</h2><p>הרוחב, הגובה והחומר קובעים את מחיר הגוף.</p></section>
+          <section class="beat"><h2>המחיר</h2><p>מתעדכן בכל שינוי, והנגר בודק לפני שמשלמים.</p></section>
+          <section class="beat"><h2>הארון שלכם מתחיל כאן</h2></section>
+        </div>
+        <a class="btn primary cta" href="designer.html?category=wardrobe">מתחילים לעצב</a>
+      </div>
+      <div class="scene">
+        <img id="poster" src="img/landing-closed.webp" width="1200" height="900" fetchpriority="high"
+             alt="ארון הזזה מעץ אלון עם שלוש דלתות, והאמצעית היא מראה">
+        <img id="open-img" src="img/landing-open.webp" width="1200" height="900" loading="lazy"
+             alt="אותו ארון מפורק לחלקים: הדלתות לפנים, מאחוריהן המדפים, המגירות ומוטות התלייה, ואחריהם גוף הארון">
+        <canvas id="canvas" aria-hidden="true"></canvas>
       </div>
     </div>
-    <img class="hero-img" src="img/hero.webp" width="1536" height="1024" alt="ארון קיר מעץ אלון בהיר בחדר שינה, עם דלת פתוחה שחושפת מדפים, מוט תלייה ומגירות" fetchpriority="high">
-  </section>
-  <section class="wrap paths" aria-label="איך מתחילים">
-    <h2>שלוש דרכים להתחיל</h2>
-    <div class="grid3">
-      <article class="card pic"><img src="img/catalog.webp" width="1536" height="1024" alt="שלושה ארונות אלון ברוחב שונה זה לצד זה" loading="lazy">
-        <div><h3>בחירה מהקטלוג</h3><p class="muted">דגמים מוכנים במחיר קבוע.</p><a class="btn" href="catalog.html">לקטלוג</a></div></article>
-      <article class="card pic"><img src="img/customize.webp" width="1536" height="1024" alt="דלת ארון מעץ על שולחן עבודה, עם סרט מדידה ודוגמאות בדים" loading="lazy">
-        <div><h3>התאמת דגם קיים</h3><p class="muted">בוחרים דגם ומשנים מידות, חלוקה וחומרים.</p><a class="btn" href="catalog.html?customize=1">בחירת דגם להתאמה</a></div></article>
-      <article class="card pic feature"><img src="img/walkin.webp" width="1536" height="1024" alt="חדר ארונות מואר עם מדפי אלון על שלושה קירות" loading="lazy">
-        <div><h3>עיצוב מאפס</h3><p class="muted">מתחילים מארון ריק, עם נועה שעוזרת לאורך הדרך.</p>
-        <div class="row"><a class="btn primary" href="designer.html?category=wardrobe">עיצוב ארון</a>
-        <a class="btn" href="designer.html?category=walkin">חדר ארונות</a></div></div></article>
-    </div>
-  </section>
-  <section class="steps-band" id="how">
-    <div class="wrap">
-      <h2>משלמים רק אחרי שהנגר אישר</h2>
-      <ol class="steps">
-        <li><b>מעצבים</b><span>ידנית, בצ'אט או בקול.</span></li>
-        <li><b>מקבלים מחיר</b><span>המחיר מתעדכן בכל שינוי.</span></li>
-        <li><b>הנגר בודק</b><span>מאשר, או שולח גרסה מתוקנת לאישורכם.</span></li>
-        <li><b>משלמים</b><span>קישור לתשלום נשלח רק אחרי האישור.</span></li>
-      </ol>
-    </div>
-  </section>
+  </div>
 </main>
-<script type="module">
-  import { header, footer } from "./js/ui.js";
-  header("home"); footer();
-</script>
+<!-- If the script cannot load, fall back to the still layout, which shows every text. -->
+<script type="module" src="js/landing.js" onerror="document.documentElement.classList.remove('live')"></script>
 </body>
 </html>

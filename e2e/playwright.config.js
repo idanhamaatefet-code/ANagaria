@@ -36,7 +36,8 @@ module.exports = defineConfig({
       reuseExistingServer: false,
     },
     {
-      command: `"${python}" -m http.server ${WEB_PORT}`,
+      // http.server queues only 5 connections and refuses the rest, which fails random tests when workers run in parallel.
+      command: `"${python}" -c "import runpy, socketserver, sys; socketserver.TCPServer.request_queue_size = 128; sys.argv = ['http.server', '${WEB_PORT}']; runpy.run_module('http.server', run_name='__main__')"`,
       cwd: path.join(__dirname, "..", "frontend"),
       url: `http://localhost:${WEB_PORT}/index.html`,
       reuseExistingServer: false,

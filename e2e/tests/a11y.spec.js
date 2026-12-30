@@ -3,6 +3,7 @@ const { test, expect, axeViolations, loginAsAdmin } = require("./fixtures");
 
 const CUSTOMER_PAGES = [
   ["דף הבית", "/index.html", "h1"],
+  ["איך מתחילים", "/start.html", "h1"],
   ["קטלוג", "/catalog.html", "#results article, #results .card, #results p"],
   ["הצהרת נגישות", "/accessibility.html", "#a11y-form"],
   ["אזור אישי (לא מחובר)", "/account.html", "main :is(button, p, h1)"],

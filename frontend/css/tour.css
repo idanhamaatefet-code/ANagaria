@@ -1,0 +1,21 @@
+/* Guided tour. Uses the site tokens, so it follows light, dark and high contrast. */
+.tour-back { position: fixed; inset: 0; z-index: 60; }
+.tour-spot { position: fixed; display: none; border-radius: 10px; pointer-events: none;
+  box-shadow: 0 0 0 9999px rgba(20,19,17,.55); outline: 3px solid var(--oak); outline-offset: 0; transition: all .25s var(--ease); }
+.tour-card { position: fixed; width: min(360px, calc(100vw - 28px)); background: var(--bg); color: var(--ink); border: 1px solid var(--ln);
+  border-radius: var(--r-modal); padding: 18px 20px 16px; box-shadow: 0 20px 60px rgba(0,0,0,.3); max-height: calc(100vh - 28px); overflow: auto; }
+.tour-card.center { top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 28px)); }
+.tour-card.sheet { inset: auto 14px 14px 14px; width: auto; }
+.tour-back.no-spot { background: rgba(20,19,17,.55); }
+.tour-art { display: grid; place-items: center; background: var(--sf); border-radius: var(--r-card); padding: 10px; margin-bottom: 12px; }
+.tour-art svg { max-width: 100%; height: auto; }
+.tour-count { margin: 0 0 2px; color: var(--mut); }
+.tour-card h2 { margin: 0 0 6px; font-size: 20px; line-height: 1.25; }
+.tour-card p { margin: 0 0 12px; }
+.tour-dots { display: flex; gap: 6px; margin-bottom: 14px; }
+.tour-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--ln); border: 1px solid var(--ctl); }
+.tour-dots i.on { background: var(--gr); border-color: var(--gr); width: 20px; border-radius: 4px; }
+.tour-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tour-nav { display: flex; gap: 8px; margin-inline-start: auto; }
+html.a11y-calm .tour-spot { transition: none; }
+@media (prefers-reduced-motion: reduce) { .tour-spot { transition: none; } }

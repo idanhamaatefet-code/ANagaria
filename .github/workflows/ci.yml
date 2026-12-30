@@ -19,6 +19,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: "22" }
       - run: for f in frontend/js/*.js; do node --check "$f"; done
+      - run: node --test frontend/tests/*.test.mjs
   e2e:
     # Accessibility (axe-core, WCAG 2.2 AA) and keyboard tests against a fresh backend + frontend.
     runs-on: ubuntu-latest
